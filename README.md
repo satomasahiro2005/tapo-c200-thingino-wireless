@@ -19,13 +19,15 @@ thingino:    thingino-tplink_tapo_c200_t23n_sc2336p_rtl8188ftv (master)
 Use this on a camera you own. The entry point is a command injection that
 TP-Link fixed in firmware 1.4.6 (CVE-2026-102369), and it is reachable only
 after you enable factory mode through the camera's local API — which takes the
-camera's own admin credentials. A camera that someone has set up in the Tapo app
-has an owner-chosen password, and this route does not get past it.
+camera's own admin credentials. Setting a camera up in the Tapo app may replace
+the factory password, in which case this route does not get past it — but that
+was not tested, and the only units tried here were unconfigured.
 
 **Keep the camera off the internet until thingino is on it.** Stock firmware
-auto-updates at 03:00, and 1.4.6 or later closes the TMPD route for good. There
-is no downgrade path: the updater has no rollback check, but no older image is
-published either.
+ships with auto-update on at 03:00, and 1.4.6 or later should close the TMPD
+route. Don't count on downgrading back: the 1.2.x updater has no version check
+of its own, but whether later builds added one was not tested, and no older
+image is published to feed it anyway.
 
 ## What is actually hard about this
 
@@ -51,8 +53,8 @@ res = part->master->_read(part->master, from + part->offset, len, retlen, buf);
 There is no matching hook on the write path. So a writer that erases, writes and
 verifies each block — the correct thing to do — gets a mismatch at `0x1b0000`
 every single time, on data that went in fine. Stop there and you are left with a
-part-written flash behind a stock bootloader that cannot be rescued. That is the
-failure mode this repo exists to avoid.
+part-written flash behind a stock bootloader with no way back in short of a SPI
+clip. That is the failure mode this repo exists to avoid.
 
 `mtdwrite` takes `--noverify=OFF:LEN` to exclude exactly that window from the
 comparison. Everything else is still verified, twice. Full write-up, including

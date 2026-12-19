@@ -77,8 +77,10 @@ untouched.
   the one doing the reading.
 - A full-chip dump taken from stock is therefore *not* a faithful image: bytes
   `0x1b0000`–`0x1b01ff` are plaintext where the chip holds ciphertext. If you
-  ever restore such a dump, the stock kernel will fail to mount its rootfs. Keep
-  the encrypted original, or re-encrypt that window before writing it back.
+  ever restore such a dump, expect the stock kernel to fail to mount its rootfs
+  — it would be handed plaintext where it decrypts. Keep the encrypted original,
+  or re-encrypt that window before writing it back. (Not tested: nothing here
+  needed a restore to stock.)
 - Once thingino is running, its kernel has no such hook, and the same offset
   reads back whatever is actually there. That is the cheap way to confirm your
   write landed: verify from the new system, not the old one.
