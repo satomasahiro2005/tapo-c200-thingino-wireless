@@ -1,0 +1,6 @@
+# device dumps and firmware images are never committed
+*.bin
+*.img
+__pycache__/
+tools/src/cfwsh
+tools/src/mtdwrite
