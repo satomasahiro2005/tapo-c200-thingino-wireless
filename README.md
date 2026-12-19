@@ -209,6 +209,42 @@ It writes to a live system whose rootfs it is deleting underneath itself, so:
 - **If blocks still mismatch it does not reboot.** It keeps feeding the watchdog
   so you have time to fix it by hand.
 
+## Once thingino is on it
+
+Two things on this board are not where thingino's generic drivers look for them.
+
+### Colours go magenta in daylight — the IR-cut filter
+
+`ric` reports `gpio_ircut=-1` and never moves the filter, so infrared reaches
+the sensor all day: black reads as purple, wood as red, a white wall as pink.
+It is not a white-balance problem, and replacing the ISP tuning does not touch
+it.
+
+The filter is not on a GPIO. It hangs off the TMI8152 SPI bus, the same chip as
+the pan/tilt motors — stock firmware drives it with a separate
+`spi_tmi8150b_ir_cut` module. thingino's driver is already loaded and exposes a
+write-only character device that takes one ASCII digit:
+
+```sh
+printf 1 > /dev/tmi8152_ir_cut   # filter in  — correct whenever there is light
+printf 0 > /dev/tmi8152_ir_cut   # filter out — night, with the IR LEDs on
+```
+
+**Do not put that in an init script.** Writing to the SPI bus while the motor
+driver is doing its boot-time homing on the same bus wedged a camera hard enough
+to need the plug pulled. Set it once the camera is up instead.
+
+### Pan and tilt coordinates drift
+
+The motors are open-loop steppers and the position is just a counter. It is
+re-referenced against the physical stops at boot — the log shows it driving to
+`x=7850, y=2730`, then `x=0, y=0`, then centre — but a session of heavy panning
+walks it off by a long way (about 1800 steps in one afternoon here, roughly 80°).
+`motors -d b` does not help: it drives to the counter's centre, not to a stop.
+
+So absolute coordinates and saved presets hold from a fresh boot and go stale
+with use. Reboot to re-reference.
+
 ## Other things worth knowing
 
 - TMPD takes one connection at a time. A probe you abandon (an `openssl
@@ -237,6 +273,7 @@ tools/
   install_thingino.py  the flash procedure
   src/cfwsh.c          static MIPS shell server
   src/mtdwrite.c       the writer
+  isp_tuning.py        pull the stock per-lens ISP tuning out of a dump
 docs/
   rootfs-header-substitution.md   why 0x1b0000 never verifies on stock
 ```
