@@ -230,9 +230,49 @@ printf 1 > /dev/tmi8152_ir_cut   # filter in  — correct whenever there is ligh
 printf 0 > /dev/tmi8152_ir_cut   # filter out — night, with the IR LEDs on
 ```
 
-**Do not put that in an init script.** Writing to the SPI bus while the motor
-driver is doing its boot-time homing on the same bus wedged a camera hard enough
-to need the plug pulled. Set it once the camera is up instead.
+The filter comes up out after every boot, so it has to be put in again each
+time. Do not write it from an init script in the foreground: writing to the
+SPI bus while the motor driver is doing its boot-time homing on the same bus
+wedged a camera hard enough to need the plug pulled. Waiting in the background
+until homing has finished works:
+
+```sh
+#!/bin/sh
+# /etc/init.d/S99ircut-day
+case "$1" in
+start)
+	(
+		sleep 60
+		i=0
+		while [ "$(motors -b 2>/dev/null)" = 1 ] && [ $i -lt 120 ]; do sleep 2; i=$((i+1)); done
+		sleep 3
+		[ -c /dev/tmi8152_ir_cut ] && printf 1 > /dev/tmi8152_ir_cut && logger -t ircut "day (filter in)"
+	) </dev/null >/dev/null 2>&1 &
+	;;
+esac
+exit 0
+```
+
+This always puts the filter in, which suits a lit room. Switching to night
+mode in the dark is still up to you.
+
+### The sensor runs at 15 fps
+
+The SC2336P comes up at 15 fps (`raptorctl rvd get-sensor-fps` shows
+`base_fps_num: 15`), and both streams follow it. It runs 1080p at 30 fps
+without complaint; in `/etc/raptor.conf`:
+
+```ini
+[sensor]
+fps = 30
+
+[stream0]
+fps = 30
+gop = 30
+```
+
+The main stream defaults to 3 Mbps CBR. 5 Mbps ran fine here over the
+RTL8188FU on 2.4 GHz.
 
 ### Pan and tilt coordinates drift
 
