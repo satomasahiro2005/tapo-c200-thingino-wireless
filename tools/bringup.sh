@@ -14,19 +14,37 @@ CAM=192.168.191.1
 CON="${CON:-tapocam}"
 IFACE="${IFACE:-wlan1}"
 
+have_cam_ip() {
+    ip -4 -o addr show dev "$IFACE" 2>/dev/null | grep -q 'inet 192\.168\.191\.'
+}
+
+# The camera's AP can take half a minute to come back after a reboot, and
+# `nmcli con up` fails outright when it is not there yet. Retry the connection
+# on every pass instead of spending the TMPD attempts on a dead link.
+connect() {
+    have_cam_ip && return 0
+    nmcli --wait 45 con up "$CON" >/dev/null 2>&1
+    sleep 2
+    have_cam_ip
+}
+
 echo "== Wi-Fi connection (TMPD only accepts connections when the address comes from DHCP)"
-nmcli --wait 45 con up "$CON" >/dev/null 2>&1
-ip -br addr show "$IFACE" | sed 's/^/   /'
+connect || true
+ip -br addr show "$IFACE" 2>/dev/null | sed 's/^/   /'
 
 echo "== Waiting for TMPD to respond"
 ok=0
 for i in $(seq 1 10); do
-    if python3 "$DIR/camtool.py" shell "echo ok" --timeout 45 >/dev/null 2>&1; then
+    if connect && python3 "$DIR/camtool.py" shell "echo ok" --timeout 45 >/dev/null 2>&1; then
         echo "   responding (attempt $i)"
         ok=1
         break
     fi
-    echo "   attempt $i: no response yet"
+    if have_cam_ip; then
+        echo "   attempt $i: no response yet"
+    else
+        echo "   attempt $i: no camera link yet"
+    fi
     sleep 20
 done
 [ "$ok" = 1 ] || { echo "   TMPD is not responding. Check factory_mode" >&2; exit 1; }

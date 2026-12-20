@@ -7,12 +7,15 @@ stays sealed and powered the whole time; everything goes over its own Wi-Fi AP.
 This repository documents the route and ships the tools it needs.
 
 ```
-Verified on: hw 5.0 / sw 1.2.1 Build 250324 Rel.66013n / region JP
+Verified on: hw 5.0 / sw 1.2.1 Build 250324 Rel.66013n / region JP, EU
              Ingenic T23N · SC2336P · RTL8188FU · 8 MB SPI NOR · Linux 3.10.14
 thingino:    thingino-tplink_tapo_c200_t23n_sc2336p_rtl8188ftv (master)
 ```
 
-1.2.1 is the firmware a C200 V5 bought from Amazon Japan ships with today.
+1.2.1 is the firmware fresh C200 V5 units have shipped with, both JP retail
+and an English-boxed EU 2-pack (December 2026). The EU units are the same
+hardware and firmware build as the JP ones, down to the lens module recorded
+in factory_info (`CY6003`); only the region code differs (`EU` vs `JP`).
 
 ## Scope
 
@@ -124,7 +127,8 @@ t.performRequest({"method": "set", "tp_manage": {"factory_mode": {"enabled": "1"
 t.reboot()
 ```
 
-On an unconfigured unit the password is the factory default `TPL075526460603`.
+On an unconfigured unit the password is the factory default `TPL075526460603`
+(the same on every JP and EU unit tried).
 You can check a guess offline without spending a login attempt: the login
 handshake's `device_confirm` is `SHA256(cnonce + SHA256(pass) + nonce)`.
 
@@ -140,7 +144,9 @@ python3 tools/rsh.py "id; uname -a"
 
 `bringup.sh` speaks TMPD, injects a command through the MacTool TFTP handler,
 and uses it to drop `cfwsh` into `/tmp` listening on 2323. `/tmp` is tmpfs, so
-this does not survive a reboot — rerun it if you need the shell back.
+this does not survive a reboot — rerun it if you need the shell back. It can
+be run right after the camera reboots: it retries the Wi-Fi connection on
+each pass while the camera's AP comes back, not just once up front.
 
 ### 4. Back up the stock flash
 
